@@ -1,0 +1,4 @@
+# El build clona el código (ver Dockerfile): assets/ y data/ no van al contexto.
+assets/
+data/
+.env

@@ -1,0 +1,17 @@
+diff --git a/crates/horizon-client/src/lan/data.rs b/crates/horizon-client/src/lan/data.rs
+index 1576be1..080822b 100644
+--- a/crates/horizon-client/src/lan/data.rs
++++ b/crates/horizon-client/src/lan/data.rs
+@@ -49,6 +49,12 @@ pub const SYNCHRONIZED: &[&str] = &[
+     "minecraft:decorated_pot_pattern",
+     "minecraft:block_transformer",
+     "minecraft:worldgen/block_state_provider",
++    // 26.4: vanilla's client looks up dispense_behavior/default when it
++    // finishes configuration (Item$Properties.initDefault), so the registry
++    // has to be synced even though Horizon's own gameplay hardcodes these
++    // behaviors. Without it a vanilla 26.4 client dies at FinishConfiguration
++    // with "Missing element ResourceKey[minecraft:dispense_behavior / minecraft:default]".
++    "minecraft:dispense_behavior",
+ ];
+ 
+ /// Append validated load declarations after vanilla, preserving its numeric IDs.

@@ -1,0 +1,14 @@
+# Nada de esto se commitea: a-assets son archivos de Minecraft del usuario y data/ son
+# saves del servidor. La carpeta se transfiere al host ARM64 como archivos (rsync/scp).
+assets/
+data/
+.env
+
+# Herramientas de IA/agentes: quedan en disco pero no se versionan.
+AGENTS.md
+CLAUDE.md
+.agents/
+.claude/
+.opencode/
+.cursor/
+skills/

@@ -1,0 +1,176 @@
+diff --git a/crates/horizon-client/src/lan/commands.rs b/crates/horizon-client/src/lan/commands.rs
+index d0ca880477..71688ff7f4 100644
+--- a/crates/horizon-client/src/lan/commands.rs
++++ b/crates/horizon-client/src/lan/commands.rs
+@@ -242,7 +242,7 @@ impl CommandTree {
+                     name: node.name.clone(),
+                     parser: node.parser.as_ref().map(|(parser, props)| {
+                         let id = argument_types.and_then(|t| t.id(parser)).unwrap_or(0);
+-                        (id, properties(parser, props))
++                        (id, properties(parser, props, builtin))
+                     }),
+                     suggestions: node.suggestions.clone().map(NodeSuggestions::Provider),
+                 }
+@@ -422,7 +422,7 @@ fn redirect(node: &Value) -> Option<Vec<String>> {
+ }
+ 
+ /// ArgumentTypeInfo.serializeToNetwork for the report's properties.
+-fn properties(parser: &str, p: &Value) -> Vec<u8> {
++fn properties(parser: &str, p: &Value, builtin: &Builtin) -> Vec<u8> {
+     let mut w = Writer::new();
+     let flags = |w: &mut Writer| {
+         w.u8(u8::from(p.get("min").is_some()) | u8::from(p.get("max").is_some()) << 1);
+@@ -479,6 +479,23 @@ fn properties(parser: &str, p: &Value) -> Vec<u8> {
+             w.string(p["pattern"].as_str().unwrap_or_default());
+             w.bool(false);
+         }
++        // `ValidatableArgument.codecWithValidation`: the network properties are
++        // the loot context param set's id in `minecraft:context_key_set`.
++        // Sending none shifts every following node: a vanilla client fails to
++        // decode the whole commands packet (only reachable at gamemaster level).
++        "minecraft:context_float_provider"
++        | "minecraft:context_int_provider"
++        | "minecraft:loot_modifier"
++        | "minecraft:loot_predicate"
++        | "minecraft:loot_table"
++        | "minecraft:slot_source" => {
++            let context = p["context"].as_str().unwrap_or_default();
++            let id = builtin
++                .get("minecraft:context_key_set")
++                .and_then(|t| t.id(context))
++                .unwrap_or(0);
++            w.varint(id);
++        }
+         "minecraft:resource"
+         | "minecraft:resource_key"
+         | "minecraft:resource_or_tag"
+@@ -527,16 +544,39 @@ mod tests {
+ 
+     #[test]
+     fn integer_bounds_and_entity_flags() {
++        let builtin = Builtin::default();
+         let p: Value = serde_json::from_str(r#"{"min": 1, "max": 1000}"#).unwrap();
+         assert_eq!(
+-            properties("minecraft:integer", &p),
++            properties("minecraft:integer", &p, &builtin),
+             vec![3, 0, 0, 0, 1, 0, 0, 3, 0xE8]
+         );
+         let p: Value =
+             serde_json::from_str(r#"{"single_result": true, "players_only": true}"#).unwrap();
+-        assert_eq!(properties("minecraft:entity", &p), vec![3]);
++        assert_eq!(properties("minecraft:entity", &p, &builtin), vec![3]);
+         // The split string types carry no network properties.
+-        assert_eq!(properties("minecraft:word", &Value::Null), Vec::<u8>::new());
++        assert_eq!(
++            properties("minecraft:word", &Value::Null, &builtin),
++            Vec::<u8>::new()
++        );
++        // A validatable argument carries its context param set id (fishing is 11).
++        let builtin = Builtin {
++            registries: HashMap::from([(
++                "minecraft:context_key_set".to_owned(),
++                horizon_protocol::registry::Ids::from_names(
++                    (0..12)
++                        .map(|i| {
++                            if i == 11 {
++                                "minecraft:fishing".to_owned()
++                            } else {
++                                String::new()
++                            }
++                        })
++                        .collect(),
++                ),
++            )]),
++        };
++        let p: Value = serde_json::from_str(r#"{"context": "minecraft:fishing"}"#).unwrap();
++        assert_eq!(properties("minecraft:loot_table", &p, &builtin), vec![11]);
+     }
+ 
+     /// A mod's root of a vanilla name (`mod_api::Command::replace_vanilla`)
+diff --git a/crates/horizon-protocol/src/adapter/layout_26_2.rs b/crates/horizon-protocol/src/adapter/layout_26_2.rs
+index ce32fe0fef..0b2b7987ab 100644
+--- a/crates/horizon-protocol/src/adapter/layout_26_2.rs
++++ b/crates/horizon-protocol/src/adapter/layout_26_2.rs
+@@ -252,6 +252,18 @@ pub(super) fn commands(
+                         p.1 = w.data;
+                     } else if matches!(name, "minecraft:vec2" | "minecraft:vec3") {
+                         p.1.clear();
++                    } else if matches!(
++                        name,
++                        "minecraft:context_float_provider"
++                            | "minecraft:context_int_provider"
++                            | "minecraft:loot_modifier"
++                            | "minecraft:loot_predicate"
++                            | "minecraft:loot_table"
++                            | "minecraft:slot_source"
++                    ) {
++                        // 26.4's validatable arguments carry their context param
++                        // set id; older layouts sent no properties.
++                        p.1.clear();
+                     }
+                 }
+             }
+diff --git a/crates/horizon-protocol/src/packets/play/commands.rs b/crates/horizon-protocol/src/packets/play/commands.rs
+index 2d2aa2e9e6..fca64654f4 100644
+--- a/crates/horizon-protocol/src/packets/play/commands.rs
++++ b/crates/horizon-protocol/src/packets/play/commands.rs
+@@ -270,6 +270,20 @@ impl ArgumentProperties {
+                 pattern: r.string(32767)?,
+                 error_message: if r.bool()? { Some(r.nbt()?) } else { None },
+             },
++            // `ValidatableArgument.codecWithValidation`: the network properties are the
++            // loot context param set's id in `minecraft:context_key_set`. Layouts
++            // before 26.4 sent none.
++            "minecraft:context_float_provider"
++            | "minecraft:context_int_provider"
++            | "minecraft:loot_modifier"
++            | "minecraft:loot_predicate"
++            | "minecraft:loot_table"
++            | "minecraft:slot_source" => {
++                if !crate::adapter::ids::renumbering_up() {
++                    r.varint()?;
++                }
++                Self::None
++            }
+             _ => Self::None,
+         })
+     }
+@@ -679,6 +693,38 @@ mod tests {
+                     error_message: Some(Tag::String("x".into())),
+                 },
+             ),
++            // `codecWithValidation`: the id in `minecraft:context_key_set`
++            // (fishing 11, command_slot_source 5, command_compute_position 7).
++            (
++                id("minecraft:loot_table"),
++                vec![11],
++                ArgumentProperties::None,
++            ),
++            (
++                id("minecraft:slot_source"),
++                vec![5],
++                ArgumentProperties::None,
++            ),
++            (
++                id("minecraft:context_float_provider"),
++                vec![7],
++                ArgumentProperties::None,
++            ),
++            (
++                id("minecraft:context_int_provider"),
++                vec![8],
++                ArgumentProperties::None,
++            ),
++            (
++                id("minecraft:loot_modifier"),
++                vec![4],
++                ArgumentProperties::None,
++            ),
++            (
++                id("minecraft:loot_predicate"),
++                vec![3],
++                ArgumentProperties::None,
++            ),
+         ]
+     }
+ 

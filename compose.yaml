@@ -1,0 +1,40 @@
+# horizon-server 26.4 (amd64/arm64). Construir y levantar, desde la raíz del repo:
+#   docker compose build     (compila para la arquitectura del host; ver README para cruzado)
+#   docker compose up -d
+# Primera vez: poner tu nombre de Minecraft en .env (HORIZON_PLAYERS/HORIZON_OP).
+services:
+  horizon:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        # Vacío = el Dockerfile lo calcula según la RAM del host de build (en un SBC
+        # arm64 sin esto el build muere por OOM y deja el host sin responder; ver README).
+        CARGO_BUILD_JOBS: "${CARGO_BUILD_JOBS:-}"
+    image: horizon-server:26.4
+    container_name: horizon
+    restart: unless-stopped
+    ports:
+      - "25565:25565"
+    volumes:
+      # Datos del servidor en esta carpeta: server.toml, mundo, backups/logs quedan en ./data.
+      - ./data:/data
+      # Archivos preparados de Minecraft 26.4 (sin esto el server no arranca), solo lectura.
+      - ./assets/26.4:/opt/horizon/.local/horizon-client/26.4:ro
+    environment:
+      # Al aceptar el EULA de Minecraft (https://aka.ms/MinecraftEULA) para este servidor.
+      HORIZON_EULA: "${HORIZON_EULA:-true}"
+      # Solo se usan en el primer arranque, cuando init escribe ./data/server.toml.
+      HORIZON_WORLD: "${HORIZON_WORLD:-world}"
+      HORIZON_WHITELIST: "${HORIZON_WHITELIST:-true}"
+      HORIZON_PLAYERS: "${HORIZON_PLAYERS:-}"
+      HORIZON_OP: "${HORIZON_OP:-}"
+    # ./data es un bind mount: el proceso corre con tu uid/gid del host para poder escribir.
+    # Si en el host tu usuario no es 1000:1000, poné HORIZON_UID/HORIZON_GID en .env.
+    user: "${HORIZON_UID:-1000}:${HORIZON_GID:-1000}"
+    # docker stop/down manda SIGTERM y el server guarda: darle tiempo (equivalente a --stop-timeout 180).
+    stop_grace_period: 180s
+    # El juego exige ~136 MiB de stack en el hilo principal (bootstrap guest-stack). En bytes;
+    # sin esto, en 32-bit el hard limit por defecto no deja levantarlo y el server no arranca.
+    ulimits:
+      stack: 268435456

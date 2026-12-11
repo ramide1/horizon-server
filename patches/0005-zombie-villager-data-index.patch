@@ -1,0 +1,74 @@
+diff --git a/crates/horizon-client/src/game/network/lan/mod.rs b/crates/horizon-client/src/game/network/lan/mod.rs
+index 8cceab59e9..a757759f4c 100644
+--- a/crates/horizon-client/src/game/network/lan/mod.rs
++++ b/crates/horizon-client/src/game/network/lan/mod.rs
+@@ -666,7 +666,8 @@ pub(super) fn mob_meta_sync(
+             }
+             defaults.push((19, serializer::BOOLEAN, Value::Bool(false)));
+         }
+-        // Villager.DATA_VILLAGER_DATA and ZombieVillager's (after Zombie's three).
++        // Villager.DATA_VILLAGER_DATA and ZombieVillager's (after Zombie's
++        // four: baby, special type and the drowned/frostbite conversion flags).
+         "minecraft:villager" | "minecraft:zombie_villager" => {
+             use horizon_client::mobs::render::VILLAGER_TYPES;
+             if kind == "minecraft:villager" {
+@@ -674,9 +675,9 @@ pub(super) fn mob_meta_sync(
+             } else {
+                 // ZombieVillager.DATA_CONVERTING_ID: the cure's shaking.
+                 if horizon_client::mobs::zombie_villager::is_converting(m) {
+-                    meta.push((19, serializer::BOOLEAN, Value::Bool(true)));
++                    meta.push((20, serializer::BOOLEAN, Value::Bool(true)));
+                 }
+-                defaults.push((19, serializer::BOOLEAN, Value::Bool(false)));
++                defaults.push((20, serializer::BOOLEAN, Value::Bool(false)));
+             }
+             let villager_type = VILLAGER_TYPES[e.variant as usize % VILLAGER_TYPES.len()];
+             let profession =
+@@ -685,7 +686,7 @@ pub(super) fn mob_meta_sync(
+                 id("minecraft:villager_type", villager_type),
+                 id("minecraft:villager_profession", profession),
+             ) {
+-                let index = if kind == "minecraft:villager" { 19 } else { 20 };
++                let index = if kind == "minecraft:villager" { 19 } else { 21 };
+                 let level = e.villager_level.max(1);
+                 meta.push((
+                     index,
+diff --git a/crates/horizon-client/src/game/network/remote_mob_data.rs b/crates/horizon-client/src/game/network/remote_mob_data.rs
+index 0f92bae297..94dc5d9fcf 100644
+--- a/crates/horizon-client/src/game/network/remote_mob_data.rs
++++ b/crates/horizon-client/src/game/network/remote_mob_data.rs
+@@ -332,7 +332,7 @@ pub(super) fn apply(
+                 m.extra.counter2 = i32::from(*converting);
+             }
+             // ZombieVillager.DATA_CONVERTING_ID (before its villager data).
+-            (Species::ZombieVillager, 19, Value::Bool(converting)) => {
++            (Species::ZombieVillager, 20, Value::Bool(converting)) => {
+                 zombie_villager::set_converting(m, *converting);
+             }
+             // AbstractVillager.DATA_UNHAPPY_COUNTER (after AgeableMob's two):
+@@ -375,9 +375,9 @@ pub(super) fn apply(
+                 m.extra.variant2 = (*spell).max(0) as u8;
+             }
+             // Villager.DATA_VILLAGER_DATA and ZombieVillager's (after
+-            // Zombie's three): what VillagerProfessionLayer draws.
++            // Zombie's four): what VillagerProfessionLayer draws.
+             (Species::Villager, 19, Value::Ids(data))
+-            | (Species::ZombieVillager, 20, Value::Ids(data)) => villager_data(m, data, builtin),
++            | (Species::ZombieVillager, 21, Value::Ids(data)) => villager_data(m, data, builtin),
+             // Mannequin.DATA_PROFILE (after Avatar's two): whose skin it
+             // wears; update_remote_skins resolves it like a tab player's.
+             (Species::Mannequin, 17, Value::Profile(profile)) => {
+@@ -1417,11 +1417,11 @@ mod tests {
+             )],
+         );
+         assert_eq!(name(&m), ("desert", "librarian", 123456));
+-        // A zombie villager's data comes after Zombie's three entries.
++        // A zombie villager's data comes after Zombie's four entries.
+         let mut z = mob("minecraft:zombie_villager").unwrap();
+         apply(
+             &mut z,
+-            &[(20, s::VILLAGER_DATA, Value::Ids(vec![desert, farmer, 3]))],
++            &[(21, s::VILLAGER_DATA, Value::Ids(vec![desert, farmer, 3]))],
+         );
+         assert_eq!(name(&z), ("desert", "farmer", 3));
+     }
