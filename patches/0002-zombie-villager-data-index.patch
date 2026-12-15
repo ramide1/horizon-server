@@ -1,8 +1,8 @@
 diff --git a/crates/horizon-client/src/game/network/lan/mod.rs b/crates/horizon-client/src/game/network/lan/mod.rs
-index 271879b9aa..d568988f7f 100644
+index 43115f1927..b020814b93 100644
 --- a/crates/horizon-client/src/game/network/lan/mod.rs
 +++ b/crates/horizon-client/src/game/network/lan/mod.rs
-@@ -681,7 +681,8 @@ pub(super) fn mob_meta_sync(
+@@ -869,7 +869,8 @@ pub(super) fn mob_meta_sync(
              }
              defaults.push((19, serializer::BOOLEAN, Value::Bool(false)));
          }
@@ -12,7 +12,7 @@ index 271879b9aa..d568988f7f 100644
          "minecraft:villager" | "minecraft:zombie_villager" => {
              use horizon_client::mobs::render::VILLAGER_TYPES;
              if kind == "minecraft:villager" {
-@@ -689,9 +690,9 @@ pub(super) fn mob_meta_sync(
+@@ -877,9 +878,9 @@ pub(super) fn mob_meta_sync(
              } else {
                  // ZombieVillager.DATA_CONVERTING_ID: the cure's shaking.
                  if horizon_client::mobs::zombie_villager::is_converting(m) {
@@ -24,7 +24,7 @@ index 271879b9aa..d568988f7f 100644
              }
              let villager_type = VILLAGER_TYPES[e.variant as usize % VILLAGER_TYPES.len()];
              let profession =
-@@ -700,7 +701,7 @@ pub(super) fn mob_meta_sync(
+@@ -888,7 +889,7 @@ pub(super) fn mob_meta_sync(
                  id("minecraft:villager_type", villager_type),
                  id("minecraft:villager_profession", profession),
              ) {
@@ -34,10 +34,10 @@ index 271879b9aa..d568988f7f 100644
                  meta.push((
                      index,
 diff --git a/crates/horizon-client/src/game/network/remote_mob_data.rs b/crates/horizon-client/src/game/network/remote_mob_data.rs
-index c1763d2815..7640fb56cf 100644
+index bb09898f9e..945539dac1 100644
 --- a/crates/horizon-client/src/game/network/remote_mob_data.rs
 +++ b/crates/horizon-client/src/game/network/remote_mob_data.rs
-@@ -342,7 +342,7 @@ pub(super) fn apply(
+@@ -363,7 +363,7 @@ pub(super) fn apply(
                  m.extra.counter2 = i32::from(*converting);
              }
              // ZombieVillager.DATA_CONVERTING_ID (before its villager data).
@@ -46,7 +46,7 @@ index c1763d2815..7640fb56cf 100644
                  zombie_villager::set_converting(m, *converting);
              }
              // AbstractVillager.DATA_UNHAPPY_COUNTER (after AgeableMob's two):
-@@ -391,9 +391,9 @@ pub(super) fn apply(
+@@ -412,9 +412,9 @@ pub(super) fn apply(
                  m.extra.variant2 = (*spell).max(0) as u8;
              }
              // Villager.DATA_VILLAGER_DATA and ZombieVillager's (after
@@ -58,7 +58,7 @@ index c1763d2815..7640fb56cf 100644
              // Mannequin.DATA_PROFILE (after Avatar's two): whose skin it
              // wears; update_remote_skins resolves it like a tab player's.
              (Species::Mannequin, 17, Value::Profile(profile)) => {
-@@ -1505,11 +1505,11 @@ mod tests {
+@@ -1568,11 +1568,11 @@ mod tests {
              )],
          );
          assert_eq!(name(&m), ("desert", "librarian", 123456));
