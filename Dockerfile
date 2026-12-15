@@ -11,28 +11,17 @@
 # horizon-threads a 64-bit: en 32-bit no hay muestreo de stacks (framehop no provee
 # unwinder nativo ahí), el server funciona igual y solo se pierde el profiling. Sin
 # parche el código upstream no compila en 32-bit (el sampler asume usize de 8 bytes).
-# El parche (0002-synced-dispense-behavior.patch) agrega minecraft:dispense_behavior a los
-# registros sincronizados: sin él, un cliente vanilla 26.4 muere al terminar la
-# configuración buscando dispense_behavior/default ("error de protocolo de red").
-# El parche (0003-vecdelta-start-immediately.patch) escribe/lee el boolean startImmediately
-# de los deltas Stepped (VecDelta y PositionPath): sin él, un cliente vanilla 26.4 muere
-# decodificando move_entity_pos_rot ("error de protocolo de red" en play).
-# El parche (0004-entity-position-sync-head-rot.patch) agrega el float yHeadRot que vanilla
-# 26.4 espera en EntityPositionSync (entre pitch y onGround): sin él, un cliente vanilla
-# 26.4 muere decodificando entity_position_sync.
-# El parche (0005-zombie-villager-data-index.patch) corre +1 los índices de ZombieVillager
-# (converting 19->20, villager_data 20->21): vanilla 26.4 agregó DATA_FROSTBITE_CONVERSION_ID
-# a Zombie y todo lo que sigue en esa jerarquía se desplaza; sin esto, un cliente vanilla
-# 26.4 muere al recibir el SetEntityData de un zombie villager ("Invalid entity data item
-# type for field 20").
-# El parche (0006-explode-packet-26-4.patch) pasa el paquete explode al layout 26.4 (sin
-# knockback ni flag de sonido al final; particle y sound como opcionales): sin él, un cliente
-# vanilla 26.4 muere decodificando minecraft:explode al explotar algo.
-# El parche (0007-command-context-properties.patch) manda las propiedades de contexto de
-# los argumentos validatables 26.4 (context_float/int_provider, loot_*, slot_source):
-# son el id del param set en minecraft:context_key_set y upstream mandaba vacío, así que
-# el cliente vanilla desincronizaba y moría decodificando minecraft:commands — solo con
-# OP (gamemaster+), porque esos nodos (/execute, /loot, /compute) no van en el árbol público.
+# El parche (0002-zombie-villager-data-index.patch; era el 0005 de la serie anterior) corre +1
+# los índices de ZombieVillager (converting 19->20, villager_data 20->21): vanilla 26.4 agregó
+# DATA_FROSTBITE_CONVERSION_ID a Zombie y todo lo que sigue en esa jerarquía se desplaza; sin
+# esto, un cliente vanilla 26.4 muere al recibir el SetEntityData de un zombie villager
+# ("Invalid entity data item type for field 20"). La rama consolidada pineada (abajo) aún no
+# lo trae corregido.
+# Los fixes viejos 0002-0004/0006/0007 (dispense_behavior sincronizado, startImmediately en
+# deltas Stepped, yHeadRot en EntityPositionSync, paquete Explode en layout 26.4 y propiedades
+# de contexto en minecraft:commands) ya están implementados en la rama consolidada en forma
+# igual o mejor, así que se dropearon de esta serie: no reaplicarlos (los diffs no aplican
+# sobre esa base).
 # La imagen lleva solo los dos binarios del server (supervisor horizon-server + engine):
 # el engine es horizon-client --no-default-features --dedicated (así lo empaqueta upstream;
 # un engine sin nada de cliente es trabajo futuro, docs/server.md §2/3). Se compila con
@@ -62,16 +51,16 @@ ARG TARGETPLATFORM
 FROM --platform=${BUILDPLATFORM:-linux/arm64} rust:1.97-slim-bookworm AS build
 # 1.97: el Cargo.lock (wasmtime 50.0.1) exige rustc >= 1.97 aunque el workspace declara 1.95.
 ARG TARGETPLATFORM
-ARG HORIZON_REPO=https://github.com/NikitaMGrimm/horizon.git
-# Tip de la pila apilada de horizon-rust/horizon: #21345 (port 26.4) -> #21603 (wire: spawn info
-# sin seed/isDebug y biomas por bloque 16^3) -> #21616 (bake en worldgen) -> #21617 (cliente) ->
-# #21632 (formato de save 26.4, DataVersion 5136) -> #21689 (LAN). #21345 solo anunciaba el
-# protocolo 778 pero mandaba spawn info y biomas 4^3 de 26.3: un cliente vanilla 26.4
-# desconectaba con error de protocolo (ver issue horizon-rust#21350). No volver al pin
-# 6a123c44050cf36305b47fc2ae9d83e112467d7b (head de #21345) sin traer #21603+.
-ARG HORIZON_REF=fix/26-4-block-biomes-lan
+ARG HORIZON_REPO=https://github.com/horizon-rust/horizon.git
+# Rama consolidada 26.4 del maintainer (horizon-rust/horizon): fusiona la pila 26.4
+# (#21345 + #21603/#21616/#21617/#21632/#21689, formato de save 26.4 DataVersion 5136,
+# protocolo 778) con main, resolviendo los conflictos en el camino — entre otros, trae ya
+# corregidos los bugs de wire que antes eran los parches 0002-0004/0006/0007 de este repo.
+# Reemplaza al pin anterior (tip de la pila en el fork NikitaMGrimm 2551f84c, reescrito
+# después como 594c4658): no volver a ese linaje sin comparar contra esta rama.
+ARG HORIZON_REF=maintainer/26.4-consolidated
 # HEAD de HORIZON_REF; vacío = tip de la rama al momento del build.
-ARG HORIZON_COMMIT=2551f84cd533c817e03e3485c65993f4c2f8449e
+ARG HORIZON_COMMIT=9d0612e713645c0a356d58549328d73188e1ace4
 # Paralelismo de cargo. Vacío (default) = se calcula en el RUN según la RAM disponible
 # (~3 GiB por job, mínimo 1; en hosts con <8 GiB disponibles además se baja a 1 job y se
 # desactiva el LTO/codegen-units=1 de upstream, cuyo pico de RAM en rustc+linker OOM-killea

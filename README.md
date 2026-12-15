@@ -32,18 +32,22 @@ porque con el hard limit por defecto el bootstrap de stack no puede levantarlo.
 
 ### Parches para que entre un cliente vanilla 26.4
 
-El pin de upstream solo estaba probado Horizon↔Horizon. Los parches 0002–0007 corrigen
-bugs de wire del layout pineado que hacían desconectar a un cliente vanilla 26.4 (cada
-uno verificado contra el jar 26.4); con ellos el join y el juego vanilla están probados,
-incluido con OP:
+La base pineada ahora es `maintainer/26.4-consolidated` de `horizon-rust/horizon` (la pila
+26.4 fusionada con `main` por el maintainer), que ya trae corregidos los bugs de wire que
+antes eran los parches 0002–0004/0006/0007 de este repo — verificado uno por uno: traen
+`dispense_behavior` sincronizado, el boolean `startImmediately` en los deltas
+`VecDelta`/`PositionPath`, el tercer float de `EntityPositionSync`, el paquete `Explode`
+en layout 26.4 y las propiedades de contexto de `minecraft:commands`, en forma igual o
+mejor que aquellos parches (que ya no aplican sobre esa base). De la serie anterior queda
+un solo parche funcional:
 
-- `0002` sincroniza `minecraft:dispense_behavior` (sin esto: "Missing element …/default").
-- `0003` boolean `startImmediately` en los deltas `VecDelta`/`PositionPath`.
-- `0004` tercer float `yHeadRot` en `EntityPositionSync`.
-- `0005` índices propios de `ZombieVillager` +1 (26.4 agregó un campo a `Zombie`).
-- `0006` paquete `Explode` en layout 26.4 (sin knockback; particle/sound opcionales).
-- `0007` propiedades de contexto de los argumentos validatables (`loot_*`, `slot_source`,
-  `context_*_provider`): sin esto el paquete `commands` no decodifica — solo con OP.
+- `0002` (era `0005`) índices propios de `ZombieVillager` +1 (26.4 agregó
+  `DATA_FROSTBITE_CONVERSION_ID` a `Zombie` y desplaza lo que sigue): sin esto, un cliente
+  vanilla 26.4 muere al recibir el `SetEntityData` de un zombie villager.
+
+Con la serie anterior completa el join y el juego vanilla estaban probados en la Pi,
+incluido con OP; sobre la base consolidada se re-verificó protocolo (736 tests) y la
+aplicación prístina de esta serie — el join real se re-prueba al reconstruir la imagen.
 
 ## Contenido
 
@@ -158,11 +162,12 @@ Jugadores (cliente Horizon o vanilla 26.4): `host:25565`.
 - Los assets son de tu copia de Minecraft: mantenelos fuera de git (ya están en `.gitignore`).
 - Para reconstruir con otro commit de la rama clonada:
   `docker compose build --build-arg HORIZON_COMMIT=<sha>` (o vaciarlo para usar el tip actual).
-- El pin por defecto es el tip de la pila 26.4 de upstream (#21345 + #21603/#21616/#21617/
-  #21632/#21689), no #21345 solo: #21345 anunciaba el protocolo 778 pero mandaba el spawn
-  info y los biomas en formato 26.3, y un cliente vanilla 26.4 desconectaba con error de
-  protocolo al entrar. Con el pin nuevo el mundo se guarda en formato 26.4
-  (`DataVersion 5136`): hacé backup de `data/` antes de reconstruir, porque el código viejo
-  se niega a abrir un mundo ya migrado. Los parches de `patches/` cierran el resto de las
-  incompatibilidades con el cliente vanilla (ver “Parches para que entre un cliente
-  vanilla 26.4” arriba).
+- El pin por defecto es `9d0612e713` de `maintainer/26.4-consolidated` en
+  `horizon-rust/horizon`: la pila 26.4 (#21345 + #21603/#21616/#21617/#21632/#21689)
+  consolidada con `main` por el maintainer (protocolo 778, save 26.4). Reemplaza al pin
+  anterior del fork `NikitaMGrimm/horizon` (`2551f84c`, reescrito como `594c4658`): la
+  rama consolidada trae esa misma pila más `main` y los fixes de wire que antes venían
+  como parches 0002–0004/0006/0007 (ver arriba). El mundo se guarda en formato 26.4
+  (`DataVersion 5136`): hacé backup de `data/` antes de reconstruir, porque el código
+  viejo se niega a abrir un mundo ya migrado. El único parche funcional que queda es el
+  `0002` de índices de `ZombieVillager` (más el `0001` de 32-bit).
