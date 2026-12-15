@@ -1,18 +1,15 @@
 diff --git a/crates/horizon-threads/src/sampler.rs b/crates/horizon-threads/src/sampler.rs
-index 377a0fee21..dd339a242c 100644
+index 377a0fee21..37af039733 100644
 --- a/crates/horizon-threads/src/sampler.rs
 +++ b/crates/horizon-threads/src/sampler.rs
-@@ -1,4 +1,9 @@
+@@ -1,4 +1,6 @@
  //! In-process stack sampling of named threads: per-thread rings filled by a signal handler, nothing running while off.
 +// On targets without a sampling handler the session cannot start, leaving the ring machinery unused.
-+#![cfg_attr(
-+    not(any(target_arch = "x86_64", target_arch = "aarch64")),
-+    allow(dead_code)
-+)]
++#![cfg_attr(not(any(target_arch = "x86_64", target_arch = "aarch64")), allow(dead_code))]
  
  use std::alloc::{Layout, alloc_zeroed, dealloc};
  use std::cell::{Cell, RefCell};
-@@ -613,11 +618,22 @@ impl Session {
+@@ -613,11 +615,22 @@ impl Session {
                          0
                      }
                      TAG_FRAMES => {
@@ -40,15 +37,16 @@ index 377a0fee21..dd339a242c 100644
                      _ => {
                          let unwinder = self.unwinder.get_or_insert_with(eh::StackUnwinder::new);
 diff --git a/crates/horizon-threads/src/sampler/eh.rs b/crates/horizon-threads/src/sampler/eh.rs
-index 430e8ec2a5..59fb899ce1 100644
+index 430e8ec2a5..837dc0b648 100644
 --- a/crates/horizon-threads/src/sampler/eh.rs
 +++ b/crates/horizon-threads/src/sampler/eh.rs
 @@ -1,17 +1,25 @@
  //! Unwinds a copied stack with the loaded objects' `.eh_frame` tables (framehop); runs on the draining thread only.
  
-+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
- use std::collections::HashSet;
+-use std::collections::HashSet;
  use std::ffi::{CStr, c_int, c_void};
++#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
++use std::collections::HashSet;
 +#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
  use std::fs::File;
  use std::ops::Range;
@@ -80,7 +78,7 @@ index 430e8ec2a5..59fb899ce1 100644
  impl ModuleSectionInfo<Data> for Sections<'_> {
      fn base_svma(&self) -> u64 {
          0
-@@ -61,9 +71,11 @@ unsafe extern "C" fn collect(
+@@ -61,9 +71,9 @@ unsafe extern "C" fn collect(
          None => return 0,
      };
      let loads = phdrs.iter().filter(|p| p.p_type == libc::PT_LOAD);
@@ -88,14 +86,12 @@ index 430e8ec2a5..59fb899ce1 100644
 -    let hi = loads.map(|p| p.p_vaddr + p.p_memsz).max();
 -    let base = info.dlpi_addr;
 +    let lo = loads.clone().map(|p| u64::from(p.p_vaddr)).min();
-+    let hi = loads
-+        .map(|p| u64::from(p.p_vaddr) + u64::from(p.p_memsz))
-+        .max();
++    let hi = loads.map(|p| u64::from(p.p_vaddr) + u64::from(p.p_memsz)).max();
 +    let base = info.dlpi_addr as u64;
      if let (Some(lo), Some(hi)) = (lo, hi) {
          out.push(Loaded {
              path,
-@@ -87,6 +99,7 @@ pub(crate) fn loaded_modules() -> Vec<Loaded> {
+@@ -87,6 +97,7 @@ pub(crate) fn loaded_modules() -> Vec<Loaded> {
      modules
  }
  
@@ -103,7 +99,7 @@ index 430e8ec2a5..59fb899ce1 100644
  fn load(m: &Loaded) -> Option<Module<Data>> {
      let cache = ReadCache::new(File::open(&m.path).ok()?);
      let file = object::File::parse(&cache).ok()?;
-@@ -108,12 +121,41 @@ fn native(r: &Regs) -> framehop::UnwindRegsNative {
+@@ -108,12 +119,41 @@ fn native(r: &Regs) -> framehop::UnwindRegsNative {
      framehop::UnwindRegsNative::new(r.lr as u64, r.sp as u64, r.fp as u64)
  }
  

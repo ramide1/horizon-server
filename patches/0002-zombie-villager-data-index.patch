@@ -1,8 +1,8 @@
 diff --git a/crates/horizon-client/src/game/network/lan/mod.rs b/crates/horizon-client/src/game/network/lan/mod.rs
-index 43115f1927..b020814b93 100644
+index 87505c7e89..7a93545a46 100644
 --- a/crates/horizon-client/src/game/network/lan/mod.rs
 +++ b/crates/horizon-client/src/game/network/lan/mod.rs
-@@ -869,7 +869,8 @@ pub(super) fn mob_meta_sync(
+@@ -869,16 +869,17 @@ pub(super) fn mob_meta_sync(
              }
              defaults.push((19, serializer::BOOLEAN, Value::Bool(false)));
          }
@@ -10,9 +10,8 @@ index 43115f1927..b020814b93 100644
 +        // Villager.DATA_VILLAGER_DATA and ZombieVillager's (after Zombie's
 +        // four: baby, special type and the drowned/frostbite conversion flags).
          "minecraft:villager" | "minecraft:zombie_villager" => {
-             use horizon_client::mobs::render::VILLAGER_TYPES;
              if kind == "minecraft:villager" {
-@@ -877,9 +878,9 @@ pub(super) fn mob_meta_sync(
+                 unhappy_counter(m, meta, defaults);
              } else {
                  // ZombieVillager.DATA_CONVERTING_ID: the cure's shaking.
                  if horizon_client::mobs::zombie_villager::is_converting(m) {
@@ -22,10 +21,10 @@ index 43115f1927..b020814b93 100644
 -                defaults.push((19, serializer::BOOLEAN, Value::Bool(false)));
 +                defaults.push((20, serializer::BOOLEAN, Value::Bool(false)));
              }
-             let villager_type = VILLAGER_TYPES[e.variant as usize % VILLAGER_TYPES.len()];
-             let profession =
-@@ -888,7 +889,7 @@ pub(super) fn mob_meta_sync(
-                 id("minecraft:villager_type", villager_type),
+             let villager_type = if e.villager_type.is_some() {
+                 "minecraft:plains"
+@@ -891,7 +892,7 @@ pub(super) fn mob_meta_sync(
+                 sync.id("minecraft:villager_type", villager_type),
                  id("minecraft:villager_profession", profession),
              ) {
 -                let index = if kind == "minecraft:villager" { 19 } else { 20 };
@@ -34,7 +33,7 @@ index 43115f1927..b020814b93 100644
                  meta.push((
                      index,
 diff --git a/crates/horizon-client/src/game/network/remote_mob_data.rs b/crates/horizon-client/src/game/network/remote_mob_data.rs
-index bb09898f9e..945539dac1 100644
+index 1ed0dbd59d..6e10c54104 100644
 --- a/crates/horizon-client/src/game/network/remote_mob_data.rs
 +++ b/crates/horizon-client/src/game/network/remote_mob_data.rs
 @@ -363,7 +363,7 @@ pub(super) fn apply(
@@ -58,7 +57,7 @@ index bb09898f9e..945539dac1 100644
              // Mannequin.DATA_PROFILE (after Avatar's two): whose skin it
              // wears; update_remote_skins resolves it like a tab player's.
              (Species::Mannequin, 17, Value::Profile(profile)) => {
-@@ -1568,11 +1568,11 @@ mod tests {
+@@ -1699,11 +1699,11 @@ mod tests {
              )],
          );
          assert_eq!(name(&m), ("desert", "librarian", 123456));
