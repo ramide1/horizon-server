@@ -56,8 +56,8 @@ ARG HORIZON_REPO=https://github.com/horizon-rust/horizon.git
 # (#21345 + #21603/#21616/#21617/#21632/#21689, formato de save 26.4 DataVersion 5136,
 # protocolo 778) con main, resolviendo los conflictos en el camino — entre otros, trae ya
 # corregidos los bugs de wire que antes eran los parches 0002-0004/0006/0007 de este repo.
-# Reemplaza al pin anterior (tip de la pila en el fork NikitaMGrimm 2551f84c, reescrito
-# después como 594c4658): no volver a ese linaje sin comparar contra esta rama.
+# Subir el pin = actualizar HORIZON_COMMIT al tip nuevo y re-verificar que cada parche de
+# patches/ siga aplicando (git apply --check) antes de reconstruir la imagen.
 ARG HORIZON_REF=maintainer/26.4-consolidated
 # HEAD de HORIZON_REF; vacío = tip de la rama al momento del build.
 ARG HORIZON_COMMIT=0396c4c5ace438c6e1ef28ab5297ea4b0f2c1d0f
