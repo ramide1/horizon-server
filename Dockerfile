@@ -60,7 +60,7 @@ ARG HORIZON_REPO=https://github.com/horizon-rust/horizon.git
 # patches/ siga aplicando (git apply --check) antes de reconstruir la imagen.
 ARG HORIZON_REF=maintainer/26.4-consolidated
 # HEAD de HORIZON_REF; vacío = tip de la rama al momento del build.
-ARG HORIZON_COMMIT=0396c4c5ace438c6e1ef28ab5297ea4b0f2c1d0f
+ARG HORIZON_COMMIT=4e6bbc118f59f710b78c5cce854533c375ecc1fe
 # Paralelismo de cargo. Vacío (default) = se calcula en el RUN según la RAM disponible
 # (~3 GiB por job, mínimo 1; en hosts con <8 GiB disponibles además se baja a 1 job y se
 # desactiva el LTO/codegen-units=1 de upstream, cuyo pico de RAM en rustc+linker OOM-killea

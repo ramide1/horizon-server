@@ -179,7 +179,7 @@ Players (Horizon or vanilla 26.4 clients): `host:25565`.
 - To rebuild with another commit of the cloned branch:
   `docker compose build --build-arg HORIZON_COMMIT=<sha>` (or empty it to use
   the branch tip).
-- The default pin is `0396c4c5ac` of `maintainer/26.4-consolidated` in
+- The default pin is `4e6bbc118f` of `maintainer/26.4-consolidated` in
   `horizon-rust/horizon` (the 26.4 stack consolidated with `main` by the
   maintainer; protocol 778, save 26.4). The world is stored in the 26.4 format
   (`DataVersion 5136`): back up `data/` before rebuilding, because older code
